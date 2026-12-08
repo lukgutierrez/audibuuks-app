@@ -52,3 +52,4 @@ app.*.map.json
 /tts_cache/
 y.txt
 *.apk
+/play_store_assets/

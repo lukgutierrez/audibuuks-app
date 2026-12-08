@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../../data/repositories/library_repository.dart';
-import '../../../../data/services/app_update_service.dart';
 import '../../../../data/services/audio_player_service.dart';
 import '../../../../data/services/book_translation_service.dart';
 import '../../../../data/services/cloud_book_downloader_service.dart';
@@ -20,7 +19,6 @@ import '../../../../domain/models/book_item.dart';
 import '../../../../domain/models/chapter_item.dart';
 import '../../player/views/player_screen.dart';
 import '../../reader/views/document_viewer_screen.dart';
-import '../widgets/app_update_sheet.dart';
 import '../widgets/book_card.dart';
 import '../widgets/mini_player_bar.dart';
 
@@ -48,8 +46,6 @@ class _LibraryScreenState extends State<LibraryScreen> with WidgetsBindingObserv
   BookItem? _currentPlayingBook;
   bool _isPlaying = false;
   StreamSubscription? _playerStateSub;
-  AppUpdateInfo? _availableUpdate;
-  bool _isCheckingUpdate = false;
 
   @override
   void initState() {
@@ -68,46 +64,15 @@ class _LibraryScreenState extends State<LibraryScreen> with WidgetsBindingObserv
       }
     });
     _loadStoredBooksAndLastSession();
-    unawaited(AppUpdateService.cleanupOldApks());
-    Future<void>.delayed(const Duration(milliseconds: 1800), () {
-      if (mounted) _checkForAppUpdates(manual: false);
-    });
   }
 
-  Future<void> _checkForAppUpdates({required bool manual}) async {
-    if (_isCheckingUpdate) return;
-    if (manual && mounted) {
-      setState(() => _isCheckingUpdate = true);
-    } else {
-      _isCheckingUpdate = true;
-    }
+  Future<void> _showAboutSheet() async {
+    final versionInfo = await NativeChannelService.getAppVersionInfo();
+    final versionName = versionInfo?['versionName']?.toString() ?? '1.2.0';
+    final versionCode = versionInfo?['versionCode']?.toString();
+    final versionLabel = versionCode != null ? 'v$versionName ($versionCode)' : 'v$versionName';
+    if (!mounted) return;
 
-    try {
-      final update = await AppUpdateService.checkForUpdate(ignoreDismissed: manual);
-      if (!mounted) return;
-      if (update != null) {
-        setState(() => _availableUpdate = update);
-        _showUpdateModal(update);
-      } else if (manual) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ya tenés la última versión de Audibuuks instalada ✅'),
-            backgroundColor: Color(0xFF1F242D),
-            behavior: SnackBarBehavior.floating,
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isCheckingUpdate = false);
-      } else {
-        _isCheckingUpdate = false;
-      }
-    }
-  }
-
-  void _showUpdateModal(AppUpdateInfo info) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -115,7 +80,172 @@ class _LibraryScreenState extends State<LibraryScreen> with WidgetsBindingObserv
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
-      builder: (_) => AppUpdateSheet(updateInfo: info),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF5A623).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFFF5A623).withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.headphones_rounded,
+                        color: Color(0xFFF5A623),
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Text(
+                                'Audibuuks',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF5A623).withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  versionLabel,
+                                  style: const TextStyle(
+                                    color: Color(0xFFF5A623),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          const Text(
+                            'Creado por Luciano Gutierrez (Lukgtz)',
+                            style: TextStyle(
+                              color: Colors.white60,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white10),
+                  ),
+                  child: const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.verified_user_outlined, color: Color(0xFFF5A623), size: 20),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Tus libros y notas se guardan localmente en tu dispositivo. Sin cuentas ni anuncios.',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFF5A623),
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      NativeChannelService.openExternalUrl(
+                        'https://lukgutierrez.github.io/audibuuks-app/privacy.html',
+                      );
+                    },
+                    icon: const Icon(Icons.privacy_tip_outlined, size: 19),
+                    label: const Text(
+                      'Política de Privacidad',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white24),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      NativeChannelService.openExternalUrl(
+                        'https://lukgutierrez.github.io/audibuuks-app/',
+                      );
+                    },
+                    icon: const Icon(Icons.language_rounded, size: 19, color: Color(0xFFF5A623)),
+                    label: const Text(
+                      'Sitio Web Oficial',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -1158,51 +1288,12 @@ class _LibraryScreenState extends State<LibraryScreen> with WidgetsBindingObserv
         ),
         actions: [
           IconButton(
-            tooltip: _availableUpdate != null
-                ? 'Actualización ${_availableUpdate!.displayVersion} disponible'
-                : 'Buscar actualizaciones',
-            onPressed: _isCheckingUpdate
-                ? null
-                : () {
-                    if (_availableUpdate != null) {
-                      _showUpdateModal(_availableUpdate!);
-                    } else {
-                      _checkForAppUpdates(manual: true);
-                    }
-                  },
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                _isCheckingUpdate
-                    ? const SizedBox(
-                        width: 19,
-                        height: 19,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Color(0xFFF5A623),
-                        ),
-                      )
-                    : Icon(
-                        Icons.system_update_rounded,
-                        size: 22,
-                        color: _availableUpdate != null
-                            ? const Color(0xFFF5A623)
-                            : Colors.white60,
-                      ),
-                if (_availableUpdate != null && !_isCheckingUpdate)
-                  Positioned(
-                    right: -2,
-                    top: -2,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF5A623),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
+            tooltip: 'Acerca de Audibuuks y Privacidad',
+            onPressed: _showAboutSheet,
+            icon: const Icon(
+              Icons.info_outline_rounded,
+              size: 22,
+              color: Colors.white70,
             ),
           ),
           Padding(

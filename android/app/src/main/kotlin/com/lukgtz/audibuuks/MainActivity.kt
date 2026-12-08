@@ -1,4 +1,4 @@
-package com.lo.audiomind.audiomind
+package com.lukgtz.audibuuks
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -17,11 +17,9 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
-import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -31,7 +29,7 @@ import java.util.concurrent.Executors
 import java.util.zip.ZipFile
 
 class MainActivity : AudioServiceActivity() {
-    private val CHANNEL = "com.lo.audiomind/pdf_cover"
+    private val CHANNEL = "com.lukgtz.audibuuks/native"
     private val DOWNLOAD_CHANNEL_ID = "audibuuks_offline_downloads"
     private val DOWNLOAD_NOTIFICATION_ID = 4402
 
@@ -315,57 +313,21 @@ class MainActivity : AudioServiceActivity() {
                         result.error("VERSION_ERR", e.message, null)
                     }
                 }
-                "canRequestPackageInstalls" -> {
-                    val canInstall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        packageManager.canRequestPackageInstalls()
-                    } else {
-                        true
-                    }
-                    result.success(canInstall)
-                }
-                "openInstallPermissionSettings" -> {
-                    try {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            val intent = Intent(
-                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                Uri.parse("package:$packageName")
-                            ).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            startActivity(intent)
-                        }
-                        result.success(true)
-                    } catch (e: Exception) {
-                        result.error("SETTINGS_ERR", e.message, null)
-                    }
-                }
-                "installApk" -> {
-                    val path = call.argument<String>("path")
-                    if (path == null) {
-                        result.error("NO_PATH", "APK path is null", null)
+                "openExternalUrl" -> {
+                    val rawUrl = call.argument<String>("url")?.trim()
+                    val uri = rawUrl?.let { Uri.parse(it) }
+                    if (uri == null || uri.scheme?.lowercase() != "https" || uri.host.isNullOrBlank()) {
+                        result.error("INVALID_URL", "Solo se permiten enlaces HTTPS válidos", null)
                         return@setMethodCallHandler
                     }
                     try {
-                        val updatesDir = File(cacheDir, "updates").canonicalFile
-                        val apkFile = File(path).canonicalFile
-                        if (!apkFile.exists() || !apkFile.path.startsWith(updatesDir.path + File.separator)) {
-                            result.error("INVALID_APK_PATH", "APK fuera del directorio seguro de actualizaciones", null)
-                            return@setMethodCallHandler
-                        }
-                        val apkUri = FileProvider.getUriForFile(
-                            this,
-                            "$packageName.fileprovider",
-                            apkFile
-                        )
-                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(apkUri, "application/vnd.android.package-archive")
+                        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
-                        startActivity(installIntent)
+                        startActivity(intent)
                         result.success(true)
                     } catch (e: Exception) {
-                        result.error("INSTALL_ERR", e.message, null)
+                        result.error("OPEN_URL_ERR", e.message, null)
                     }
                 }
                 "acquireBackgroundLock" -> {

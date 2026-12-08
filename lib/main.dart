@@ -6,7 +6,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     await JustAudioBackground.init(
-      androidNotificationChannelId: 'com.ryanheise.bg_demo.channel.audio',
+      androidNotificationChannelId: 'com.lukgtz.audibuuks.channel.audio',
       androidNotificationChannelName: 'Audibuuks Reproducción',
       androidNotificationOngoing: true,
     );

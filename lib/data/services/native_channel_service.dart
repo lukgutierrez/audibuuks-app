@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'lofi_generator_service.dart';
 
 class NativeChannelService {
-  static const MethodChannel channel = MethodChannel('com.lo.audiomind/pdf_cover');
+  static const MethodChannel channel = MethodChannel('com.lukgtz.audibuuks/native');
   static String currentTrackId = 'classical_adagio';
 
   static Future<void> acquireBackgroundLock() async {
@@ -139,30 +139,12 @@ class NativeChannelService {
     return null;
   }
 
-  static Future<bool> canRequestPackageInstalls() async {
+  static Future<bool> openExternalUrl(String url) async {
     try {
-      final res = await channel.invokeMethod<bool>('canRequestPackageInstalls');
-      return res ?? true;
-    } catch (_) {
-      return true;
-    }
-  }
-
-  static Future<bool> openInstallPermissionSettings() async {
-    try {
-      final res = await channel.invokeMethod<bool>('openInstallPermissionSettings');
-      return res ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  static Future<bool> installApk(String filePath) async {
-    try {
-      final res = await channel.invokeMethod<bool>('installApk', {'path': filePath});
+      final res = await channel.invokeMethod<bool>('openExternalUrl', {'url': url});
       return res ?? false;
     } catch (e) {
-      debugPrint('installApk notice: $e');
+      debugPrint('openExternalUrl notice: $e');
       return false;
     }
   }
